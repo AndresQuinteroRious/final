@@ -1,207 +1,203 @@
 # Simulación del Sistema de Pago de Parqueaderos
-## Centro Comercial Supercentro — Análisis y Mejora del Servicio de Cajeros
+### Centro Comercial Supercentro — Análisis de Capacidad y Optimización de Filas
+
+Este repositorio contiene el modelo de simulación estocástica desarrollado en Python (Google Colab) para analizar y optimizar el sistema de pago de estacionamiento del centro comercial **Supercentro**.
 
 ---
 
-## 📌 ¿De qué trata este proyecto?
+## 1. El Problema a Resolver
 
-En el Centro Comercial **Supercentro**, los clientes pagan el estacionamiento en cajeros automáticos antes de salir. En cada punto de salida hay actualmente **3 cajeros automáticos**. Cada cajero tiene su propia fila independiente y atiende a los clientes en orden de llegada (el primero que llega es el primero en pagar).
+En los puntos de salida de Supercentro, los usuarios pagan el parqueadero en cajeros automáticos donde digitan la placa de su vehículo y pagan. Actualmente existen **3 cajeros automáticos en cada punto de salida**:
+- Cada cajero tiene su **propia fila independiente** (disciplina FIFO: primero en llegar, primero en ser atendido).
+- Los clientes **no cambian de fila ni abandonan** una vez entran.
+- Cada cajero funciona de manera autónoma como un modelo de colas **$M/M/1$**.
 
-### El problema a resolver
-La administración del centro comercial necesita saber:
-> **¿Son suficientes 3 cajeros en cada salida, o se deben instalar más cajeros para atender la demanda y el tiempo que demoran los usuarios más lentos?**
+### La Pregunta Central
+> **¿Es suficiente con tres cajeros en cada salida, o se deben instalar más cajeros para atender la demanda y el tiempo que demoran los usuarios más lentos?**
 
-Para responder con certeza y respaldo técnico, desarrollamos un **modelo de simulación en Python (Google Colab)** que reproduce el comportamiento de las filas, mide los tiempos de espera reales y evalúa diferentes soluciones para evitar congestiones.
+A través de la simulación en Google Colab reproducimos el comportamiento de miles de usuarios en condiciones reales, evaluamos la congestión y demostramos cuál es la mejor estrategia de mejora.
 
 ---
 
-## 👥 Datos y Tipos de Usuarios
+##  2. Tipos de Usuarios y Parámetros
 
-El sistema atiende a 4 tipos de clientes según su destreza frente a la pantalla del cajero:
+La velocidad con la que los usuarios interactúan con la pantalla del cajero varía según su experiencia:
 
-| Tipo de Usuario | % del Total | Tiempo que tarda usando el cajero | Tiempo promedio entre llegadas | Descripción |
+| Tipo de Usuario | % del Total | Tiempo usando el cajero (Servicio) | Tiempo entre llegadas | Impacto en el Sistema |
 |:---|:---:|:---:|:---:|:---|
-| **Rápido** | 25% | **1 minuto** | Cada 3 minutos | Usuario ágil, conoce el sistema y paga de inmediato. |
-| **Normal** | 20% | **3 minutos** | Cada 3 minutos | Usuario promedio, realiza el proceso con calma. |
-| **Lento** | 27.5% | **4 minutos** | Cada 5 minutos | Usuario poco familiarizado con el sistema. |
-| **Muy lento** | 27.5% | **6 minutos** | Cada 7 minutos | Usuario con dificultades o dudas frente a la pantalla. |
+| **Rápido** | **25.0%** | **1 minuto** | Cada 3 minutos | Paga de forma ágil y casi inmediata. |
+| **Normal** | **20.0%** | **3 minutos** | Cada 3 minutos | Tiempo de atención promedio. |
+| **Lento** | **27.5%** | **4 minutos** | Cada 5 minutos | Se toma su tiempo para digitar y pagar. |
+| **Muy lento** | **27.5%** | **6 minutos** | Cada 7 minutos | Presenta dudas o dificultades frente al cajero. |
 
-> **Dato clave:** Más de la mitad de los usuarios (**55%**) son lentos o muy lentos (tardan entre 4 y 6 minutos en el cajero). Esto genera que, si un usuario rápido queda atrapado detrás de uno lento en una fila individual, tenga que esperar mucho tiempo aunque su trámite solo tarde 1 minuto.
-
----
-
-## ⚙️ ¿Cómo funciona el código de simulación?
-
-El cuaderno [`Laboratorio_Parqueaderos_Colab.ipynb`](Laboratorio_Parqueaderos_Colab.ipynb) está organizado de forma lógica y sencilla:
-
-1. **Generador de usuarios (`generar`):**  
-   Crea miles de usuarios virtuales respetando los porcentajes exactos (25% rápidos, 20% normales, 27.5% lentos y 27.5% muy lentos) y les asigna su tiempo de llegada y su tiempo de atención usando distribuciones exponenciales.
-
-2. **Cálculo de la fila (`lindley`):**  
-   Aplica una regla matemática básica:  
-   *Si cuando llego el cajero está libre, me atienden de inmediato.*  
-   *Si el cajero está ocupado, mi tiempo de espera es igual al tiempo que le faltaba al cliente anterior menos el tiempo que tardé en llegar.*  
-   Esta regla permite calcular la espera de miles de personas en segundos.
-
-3. **Corte del calentamiento o estado transitorio (`eliminar_transitorio`):**  
-   Al prender los cajeros en la mañana, el sistema arranca vacío y no hay filas. Ese período inicial no refleja la realidad de una hora pico. El código detecta cuándo la fila alcanza su nivel normal y descarta los primeros usuarios para no distorsionar las estadísticas.
-
-4. **Cálculo de réplicas e intervalos de confianza (`ic_t` y `correr_bloque`):**  
-   Una sola simulación puede tener buena o mala suerte por puro azar. Para que los resultados sean confiables, el código repite la simulación **43 veces** completas y calcula promedios con un 95% de confianza.
+> **Observación clave:** El **55% de los clientes** son lentos o muy lentos. Cuando un cliente rápido queda detrás de un cliente lento en una fila independiente, queda atrapado esperando varios minutos, aunque su propio pago solo tarde 60 segundos.
 
 ---
 
-## 📊 ¿Cómo se llegó a cada gráfica y qué significan?
+##  3. Estructura y Funcionamiento del Código
 
-Todas las gráficas generadas por el código se guardan en la carpeta [`fig/`](fig). A continuación se explica cada una en palabras sencillas:
+Todo el código se encuentra centralizado en el cuaderno [`Laboratorio_Parqueaderos_Colab.ipynb`](Laboratorio_Parqueaderos_Colab.ipynb), estructurado en módulos claros:
+
+1. **Generación de usuarios (`generar`):**  
+   Crea miles de clientes virtuales asignando a cada uno su tipo de usuario (respetando los porcentajes 25%, 20%, 27.5% y 27.5%) y calculando sus tiempos de llegada y de atención mediante distribuciones exponenciales.
+
+2. **Cálculo de tiempos en fila (`lindley`):**  
+   Utiliza la ecuación recursiva de Lindley:  
+   $$W_{q, i} = \max(0, W_{q, i-1} + S_{i-1} - A_i)$$  
+   Permite calcular en milésimas de segundo el tiempo exacto que cada persona espera en la fila a partir del cliente que tenía adelante.
+
+3. **Eliminación del arranque en frío (`eliminar_transitorio`):**  
+   Al iniciar la jornada, los cajeros están vacíos y no hay congestión. El código detecta cuándo el sistema alcanza su nivel de fila habitual y descarta los primeros usuarios para medir la hora pico real.
+
+4. **Confiabilidad estadística (`correr_bloque` e `ic_t`):**  
+   Para que los resultados no dependan de un golpe de suerte o azar, la simulación se ejecuta de manera automatizada durante **43 réplicas completas**, calculando promedios con un nivel de confianza del **95%** e intervalos t-Student con un margen de error menor al **5%**.
 
 ---
 
-### Gráfica 1: ¿Cuándo se estabiliza la fila? (Estado Estable)
+## 4. Explicación de las Gráficas (Paso a Paso)
+
+Las gráficas generadas por el cuaderno se almacenan en la carpeta [`fig/`](fig). Cada una responde a los puntos solicitados en la actividad:
+
+---
+
+### Gráfica 1: Determinación del Estado Estable
 **Archivo:** [`fig/f1_estado_estable.png`](fig/f1_estado_estable.png)
 
 ![Gráfica 1 - Estado Estable](fig/f1_estado_estable.png)
 
 - **¿Qué muestra?**  
-  Muestra cómo va creciendo el tiempo de espera desde que el cajero abre sus puertas vacío (minuto 0) hasta que la fila se estabiliza en su ritmo normal de operación.
+  Muestra cómo el tiempo que pasa un cliente en el sistema va aumentando desde que el cajero arranca en cero hasta que la fila se estabiliza alrededor de los 19 minutos.
 - **¿Cómo se calculó en el código?**  
-  Se simularon 600 repeticiones con 6,000 usuarios cada una. Se promedió la espera de cada usuario a lo largo de todas las repeticiones y se trazó una línea suavizada (media móvil). Cuando esa línea entra y se queda dentro de una banda del 5% del valor final (alrededor de 19 minutos), se marca el punto de corte.
+  Se ejecutó un piloto de 600 réplicas (1,800 secuencias de 6,000 usuarios). Se promedió la espera del usuario en cada posición $i$ a través de todas las réplicas (método de Welch) y se aplicó una media móvil de 200 usuarios con una banda de tolerancia del $\pm 5\%$.
 - **Conclusión práctica:**  
-  Los primeros **149 usuarios** corresponden al período de "arranque" (estado transitorio). A partir del usuario 150, el sistema entra en su régimen normal y permanente.
+  La fila se estabiliza a partir del usuario **$d = 149$**. Los primeros 149 usuarios corresponden al calentamiento inicial del sistema y deben excluirse para no sesgar los cálculos de horas pico.
 
 ---
 
-### Gráfica 2: ¿Cuántas repeticiones (réplicas) necesitamos?
+### Gráfica 2: Número de Réplicas Necesarias
 **Archivo:** [`fig/f2_replicas.png`](fig/f2_replicas.png)
 
 ![Gráfica 2 - Número de Réplicas](fig/f2_replicas.png)
 
 - **¿Qué muestra?**  
-  Muestra cómo el margen de error disminuye a medida que realizamos más repeticiones de la simulación.
+  Muestra cómo disminuye el error de estimación a medida que agregamos más repeticiones a la simulación.
 - **¿Cómo se calculó en el código?**  
-  Se inició con una prueba de 10 réplicas, donde el error era superior al 10%. Mediante una fórmula estadística estándar de intervalos de confianza, el código calculó cuántas réplicas eran necesarias para que el error fuera menor al 5%.
+  Se evaluó un bloque inicial de 10 réplicas donde el error relativo era del $10.25\%$. Mediante la fórmula estadística iterativa de t-Student, se proyectó el número de corridas necesarias para reducir el error por debajo del $5\%$.
 - **Conclusión práctica:**  
-  Con **43 réplicas** se logra un margen de error de solo el **3.7%**, lo que garantiza que los resultados obtenidos son estadísticamente confiables y no fruto de la casualidad.
+  Con **43 réplicas**, el margen de error máximo se reduce al **3.74%**, asegurando que los resultados son precisos y estadísticamente representativos.
 
 ---
 
-### Gráfica 3: Comparación entre los 3 cajeros (Punto 1)
+### Gráfica 3: Comparación entre Cajeros (Punto 1)
 **Archivo:** [`fig/f3_cajeros.png`](fig/f3_cajeros.png)
 
 ![Gráfica 3 - Comparativa Cajeros](fig/f3_cajeros.png)
 
 - **¿Qué muestra?**  
-  Compara el tiempo que pasan los clientes en cada uno de los 3 cajeros (espera en fila + tiempo pagando).
+  Compara el tiempo promedio en el sistema de los clientes en cada uno de los tres cajeros.
 - **¿Cómo se calculó en el código?**  
-  Se midió el promedio de las 43 réplicas en cada cajero:
-  - **Cajero 1:** Promedio de **18.47 minutos** (el menor tiempo).
-  - **Cajero 2:** Promedio de **19.35 minutos**.
-  - **Cajero 3:** Promedio de **19.37 minutos** (el mayor tiempo).
-  Para verificar si el Cajero 3 era realmente más lento o si era solo variación aleatoria, se aplicó una prueba estadística llamada ANOVA ($p = 0.1015$).
+  Se promediaron las 43 réplicas en régimen estable:
+  - **Cajero 1:** **18.47 minutos** (menor tiempo promedio).
+  - **Cajero 2:** **19.35 minutos**.
+  - **Cajero 3:** **19.37 minutos** (mayor tiempo promedio).
+  Se aplicó un análisis de varianza (ANOVA unifactorial) obteniendo $F = 2.33$ y un $p\text{-valor} = 0.1015$.
 - **Conclusión práctica:**  
-  Como el valor $p$ es mayor a 0.05, **los tres cajeros funcionan exactamente igual**. La pequeña diferencia de segundos entre ellos se debe únicamente al azar del día a día.
+  Dado que el valor $p > 0.05$, se concluye que **no hay diferencia real entre cajeros**. La pequeña diferencia de segundos entre el Cajero 1 y el Cajero 3 es fruto de la aleatoriedad natural del sistema.
 
 ---
 
-### Gráfica 4: ¿Cuánto tarda cada tipo de usuario? (Punto 2)
+### Gráfica 4: Mezcla de Usuarios y Tiempos por Tipo (Punto 2)
 **Archivo:** [`fig/f4_tipos.png`](fig/f4_tipos.png)
 
 ![Gráfica 4 - Usuarios por Tipo](fig/f4_tipos.png)
 
 - **¿Qué muestra?**  
-  La proporción de clientes de cada tipo que pasaron por los cajeros y cuánto tiempo tardaron en total.
+  Compara las proporciones de usuarios atendidos frente a los valores esperados y muestra el tiempo de espera segregado por perfil.
 - **¿Cómo se calculó en el código?**  
-  Se contaron los usuarios atendidos durante las simulaciones: 25.0% rápidos, 20.0% normales, 27.5% lentos y 27.5% muy lentos. Una prueba de Chi-cuadrado confirmó que la mezcla generada es idéntica a la solicitada en el enunciado.
+  Se contabilizaron más de 754,000 usuarios en las réplicas (25.0% rápidos, 20.0% normales, 27.5% lentos y 27.5% muy lentos). Una prueba de bondad de ajuste Chi-cuadrado arrojó $\chi^2 = 0.062$ ($p = 0.9959$), validando la fidelidad de los datos.
 - **Conclusión práctica:**  
-  La gráfica demuestra el **bloqueo en las filas**: un usuario rápido tarda en la fila casi lo mismo que un usuario lento (unos 16 minutos), porque tiene la mala suerte de quedar atrapado detrás de alguien que se demora 6 minutos pagando.
+  La gráfica evidencia el **bloqueo mutuo**: un usuario rápido espera en la fila casi lo mismo que uno lento (~16 minutos), porque en filas independientes queda retenido detrás de usuarios lentos.
 
 ---
 
-### Gráfica 5: Antes y Después de eliminar el arranque (Punto 5)
+### Gráfica 5: Eliminación del Estado Transitorio: Antes vs. Después (Punto 5)
 **Archivo:** [`fig/f8_transitorio.png`](fig/f8_transitorio.png)
 
 ![Gráfica 5 - Eliminación del Transitorio](fig/f8_transitorio.png)
 
 - **¿Qué muestra?**  
-  Compara los resultados calculados teniendo en cuenta el arranque en frío (con transitorio) frente a los resultados cuando el parqueadero ya está operando a plenitud (sin transitorio).
+  Contrasta los resultados si calculamos el promedio con todos los usuarios (arranque en frío incluido) frente al cálculo eliminando el calentamiento inicial.
 - **¿Cómo se calculó en el código?**  
-  Se calcularon dos promedios: uno con los 6,000 usuarios desde el inicio y otro descartando los primeros 149.
+  Se comparó el promedio global con transitorio (**18.988 min**) vs. sin transitorio (**19.063 min**), detectando un sesgo de subestimación del $-0.396\%$.
 - **Conclusión práctica:**  
-  Si incluimos los primeros clientes del día (que encuentran el cajero solo y no hacen fila), el tiempo promedio parece menor (18.98 min). Al eliminarlos, se obtiene el valor real de congestión (**19.06 min**). Eliminar el transitorio evita engañarnos con un promedio artificialmente bajo.
+  Incluir el arranque matutino distorsiona la realidad, haciendo creer que la espera es menor. Eliminar el transitorio garantiza que las decisiones se tomen con las cifras reales de congestión.
 
 ---
 
-### Gráfica 6: Comparación de soluciones y toma de decisiones (Punto 3)
+### Gráfica 6: Evaluación de Alternativas de Mejora (Punto 3)
 **Archivo:** [`fig/f5_escenarios.png`](fig/f5_escenarios.png)
 
 ![Gráfica 6 - Escenarios de Mejora](fig/f5_escenarios.png)
 
 - **¿Qué muestra?**  
-  Compara la situación actual frente a 5 posibles soluciones evaluadas por el equipo.
-- **Criterios para considerar buena una solución:**
-  1. Que la espera promedio en fila sea menor a **5 minutos**.
-  2. Que la probabilidad de esperar más de 5 minutos sea menor al **20%**.
-  3. Que los cajeros no estén sobrecargados (menos del 90% de ocupación).
-- **¿Qué revela la gráfica?**
-  - **3 cajeros independientes (actual):** Espera de **15.65 minutos** y el **61%** de la gente espera más de 5 minutos. ❌ **Inaceptable**.
-  - **4 cajeros independientes:** La espera baja a 6.5 minutos, pero todavía el 37% de la gente espera demasiado. ❌ **Insuficiente**.
-  - **4 cajeros con Fila Única (Serpentín):** La espera promedio cae a solo **0.72 minutos (43 segundos)** y solo el **4%** espera más de 5 minutos. ✅ **La solución perfecta**.
+  Compara 6 alternativas frente a los criterios del grupo de trabajo:
+  1. Espera media en fila $\le 5\text{ minutos}$.
+  2. Probabilidad de esperar más de 5 minutos $\le 20\%$.
+  3. Utilización del cajero $\le 90\%$.
+- **Resultados de las alternativas:**
+  - **A. Situación actual (3 cajeros independientes):** Espera media de **15.65 minutos** y **61.2%** de clientes esperando más de 5 minutos.  **No cumple**.
+  - **B. 4 cajeros independientes:** Espera de 6.51 minutos y 37.5% de clientes esperando más de 5 minutos.  **No cumple**.
+  - **E. 4 cajeros con Fila Única (Serpentín):** Espera media de **0.72 minutos (43 segundos)** y solo el **4.0%** esperando más de 5 minutos.  **Cumple todos los criterios**.
 
 ---
 
-### Gráficas 7 y 8: Verificación y Validación del Modelo (Punto 4)
+### Gráficas 7 y 8: Verificación, Calibración y Validación (Punto 4)
 **Archivos:** [`fig/f6_vv_flujo.png`](fig/f6_vv_flujo.png) y [`fig/f7_validacion.png`](fig/f7_validacion.png)
 
-![Gráfica 7 - Flujo de V&V](fig/f6_vv_flujo.png)
-![Gráfica 8 - Validación](fig/f7_validacion.png)
+![Gráfica 7 - Flujo V&V](fig/f6_vv_flujo.png)
+![Gráfica 8 - Validación Teórica](fig/f7_validacion.png)
 
-- **¿Qué significan estos conceptos?**
-  - **Verificación:** ¿El código está bien programado?  
-    *Prueba:* Se comparó el método rápido de Lindley contra un simulador paso a paso por eventos. La diferencia entre ambos fue de cero ($0.00000000001$), lo que confirma que no hay errores de programación.
-  - **Calibración:** ¿Los datos coinciden con lo pedido?  
-    *Prueba:* Se comprobó que las llegadas y tiempos de atención coincidieran con la tabla del centro comercial con menos del 0.5% de variación.
-  - **Validación:** ¿La simulación coincide con las fórmulas teóricas de matemáticas?  
-    *Prueba:* Se comparó la simulación contra las fórmulas de colas $M/M/1$ y $M/G/1$ (Pollaczek-Khinchine). Como muestra la Gráfica 8, las barras grises (teoría) y azules (simulación) son idénticas.
+- **¿Qué representan?**
+  - **Verificación:** Se comparó el simulador de eventos discretos con la fórmula de Lindley obteniendo una diferencia prácticamente nula ($10^{-11}$), demostrando que no existen errores lógicos en el software.
+  - **Calibración:** Los promedios generados reprodujeron los datos del centro comercial con desviaciones menores al 0.5%.
+  - **Validación teórica:** Se contrastaron submodelos homogéneos contra las fórmulas analíticas de colas $M/M/1$, la ecuación de Pollaczek-Khinchine ($M/G/1$) y el comportamiento en saturación crítica ($\rho = 1.0$), donde la cola crece proporcional a $\sqrt{n}$.
 
 ---
 
-## 💡 Conclusión y Recomendación Final
+## 5. Decisión y Recomendación para el Centro Comercial
 
-### ¿Con 3 cajeros es suficiente?
-> **NO, NO ES SUFICIENTE.**  
-> Mantener 3 cajeros con filas independientes causa esperas promedio de más de **15 minutos y medio**, y más de 6 de cada 10 clientes sufren demoras excesivas. Esto genera congestión en las salidas del parqueadero, quejas continuas y una mala imagen para el centro comercial.
+### ¿Son suficientes 3 cajeros?
+> **RESPUESTA: NO.**  
+> Mantener 3 cajeros con filas independientes genera tiempos de espera inaceptables (**15.65 minutos en fila**) y expone al **61.2% de los visitantes** a demoras excesivas, deteriorando la experiencia del cliente en el centro comercial.
 
-### ¿Cuál es la mejor solución?
-Recomendamos implementar la **Alternativa E**:
-1. **Instalar 1 cajero adicional** en cada punto de salida (para un total de 4 cajeros).
-2. **Cambiar a un sistema de FILA ÚNICA (tipo banco o aeropuerto / serpentín):**
-   - Todos los clientes hacen una sola fila central.
-   - Tan pronto como cualquiera de los 4 cajeros se desocupa, pasa el siguiente de la fila.
+### Estrategia Recomendada
+Implementar la **Alternativa E**:
+1. **Instalar 1 cajero adicional** en cada punto de salida (pasando de 3 a 4 cajeros).
+2. **Implementar una Fila Única centralizada (sistema serpentín):**
+   - Todos los clientes forman una sola fila.
+   - El primer usuario de la fila se dirige inmediatamente al primer cajero que quede libre.
 
-### ¿Por qué esta solución es la mejor?
-- **La espera cae un 95%:** Pasa de 15.65 minutos a solo **43 segundos**.
-- **Se acaba la injusticia de las filas:** Si un usuario muy lento tarda 6 minutos en un cajero, no perjudica a nadie; los clientes rápidos siguen pasando de inmediato por los otros 3 cajeros libres.
-- **Fácil de implementar:** Solo requiere postes con cinta separadora para ordenar la fila única y añadir el cuarto cajero.
-
----
-
-## 🚀 ¿Cómo ejecutar la simulación?
-
-### En Google Colab (Recomendado):
-1. Descarga o abre [`Laboratorio_Parqueaderos_Colab.ipynb`](Laboratorio_Parqueaderos_Colab.ipynb) en tu cuenta de Google Colab.
-2. Haz clic en el menú superior: **Entorno de ejecución > Ejecutar todas**.
-3. En menos de un minuto, todo el modelo correrá automáticamente, imprimirá las tablas y generará las imágenes en la carpeta `fig/`.
+### Ventajas de esta solución:
+- **Reducción del 95.4% en el tiempo de espera:** La espera promedio cae de 15.65 minutos a solo **43 segundos**.
+- **Equidad en el servicio:** Si un usuario tarda 6 minutos en un cajero, los usuarios siguientes continúan pasando por los otros 3 cajeros libres sin sufrir demoras injustas.
+- **Bajo costo operativo:** Solo se requiere demarcar la zona con cinta separadora y adquirir un cajero adicional.
 
 ---
 
-## 📁 Archivos de esta entrega
+## 6. ¿Cómo Ejecutar este Proyecto?
 
-- **[`Laboratorio_Parqueaderos_Colab.ipynb`](Laboratorio_Parqueaderos_Colab.ipynb):** Cuaderno con todo el código de simulación y gráficos.
-- **[`Grupo_De_Trabajo5_Apellido_Nombre_problemaParqueadero.docx`](Grupo_De_Trabajo5_Apellido_Nombre_problemaParqueadero.docx):** Informe formal del trabajo con Introducción, Metodología, Resultados y Conclusiones.
-- **[`Grupo_De_Trabajo5_Apellido_Nombre_problemaParqueadero.pdf`](Grupo_De_Trabajo5_Apellido_Nombre_problemaParqueadero.pdf):** Copia del informe en formato PDF.
-- **[`fig/`](fig):** Carpeta con las 8 gráficas generadas.
+El proyecto está diseñado para ejecutarse de manera directa y reproducible en **Google Colab**:
+
+1. Abre el cuaderno [`Laboratorio_Parqueaderos_Colab.ipynb`](Laboratorio_Parqueaderos_Colab.ipynb) en Google Colab.
+2. En el menú superior, selecciona: **Entorno de ejecución > Ejecutar todas** (o presiona `Ctrl + F9`).
+3. El código ejecutará las 600 réplicas del piloto, las 43 réplicas definitivas, las pruebas estadísticas y guardará todas las figuras en la carpeta `fig/` en aproximadamente **40 segundos**.
 
 ---
-**Integrantes del Grupo de Trabajo 5:**  
-Sebastian Garces Cadavid · Sofia Miranda Cubides · Oscar Rene Peñaloza Ardila · Andres Mauricio Quintero Rios  
+
+## Equipo de Trabajo
+- **Sebastian Garces Cadavid**
+- **Sofia Miranda Cubides**
+- **Oscar Rene Peñaloza Ardila**
+- **Andres Mauricio Quintero Rios**
+
 *Simulación de Sistemas — IU Digital de Antioquia*
